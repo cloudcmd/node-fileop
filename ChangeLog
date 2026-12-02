@@ -1,3 +1,8 @@
+2026.12.02, v9.1.2
+
+feature:
+- 6051414 @cloudcmd/fileop: inly v6.1.0
+
 2026.11.22, v9.1.1
 
 fix:
