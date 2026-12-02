@@ -1,5 +1,5 @@
 import currify from 'currify';
-import _inly from 'inly';
+import {inly as _inly} from 'inly';
 import {webToWin} from 'mellow';
 import __isRootWin32 from './is-root-win32.js';
 
