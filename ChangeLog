@@ -1,3 +1,11 @@
+2026.12.10, v9.1.3
+
+fix:
+- a9f8c05 server: validate copy/move/pack/extract/remove paths stay inside root
+
+feature:
+- 271e3a2 @cloudcmd/fileop: eslint-plugin-putout v32.0.0
+
 2026.12.02, v9.1.2
 
 feature:
