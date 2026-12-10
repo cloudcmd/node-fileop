@@ -1,8 +1,10 @@
 import currify from 'currify';
+import {tryCatch} from 'try-catch';
 import _remy from 'remy';
 import {copymitter as _copymitter} from 'copymitter';
 import {moveFiles} from '@cloudcmd/move-files';
-import {webToWin} from 'mellow';
+import resolveRoot from './resolve-root.js';
+import isSafeNames from './is-safe-names.js';
 import __isRootWin32 from './is-root-win32.js';
 
 const isString = (a) => typeof a === 'string';
@@ -17,23 +19,23 @@ const getPaths = (from, to) => {
 
 const getRootError = (type) => `Could not ${type} from/to root on windows!`;
 
-const safeWebToWin = (path, root) => {
-    if (!isString(path))
-        return path;
-    
-    return webToWin(path, root);
-};
-
 export default currify((type, overrides, id, root, socket, from, to, files) => {
     const {
         isRootWin32 = _isRootWin32,
     } = overrides;
     
-    from = safeWebToWin(from, root);
-    to = safeWebToWin(to, root);
+    if (!isSafeNames(to) || !isSafeNames(files))
+        return socket.emit(`${id}#error`, '"names" should contain only file names without path separators');
+    
+    const [error, resolved] = tryCatch(resolvePaths, from, to, root);
+    
+    if (error)
+        return socket.emit(`${id}#error`, error.message);
+    
+    ({from, to} = resolved);
     
     if (getPaths(from, to).some(isRootWin32(root)))
-        socket.emit(`${id}#error`, getRootError(type));
+        return socket.emit(`${id}#error`, getRootError(type));
     
     operate(type, id, socket, from, to, files, overrides);
 });
@@ -92,3 +94,8 @@ function operate(type, id, socket, from, to, files, overrides) {
         socket.removeListener(`${id}#abort`, onAbort);
     });
 }
+
+const resolvePaths = (from, to, root) => ({
+    from: resolveRoot(from, root),
+    to: resolveRoot(to, root),
+});

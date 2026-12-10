@@ -126,3 +126,32 @@ test('operate: extract: error: root', async (t) => {
     t.equal(e, error, 'should emit error');
     t.end();
 });
+
+test('operate: extract: traversal outside root: should reject before calling inly', async (t) => {
+    const {tmpdir} = await import('node:os');
+    const {join, basename} = await import('node:path');
+    
+    const root = join(tmpdir(), 'fileop-extract-root');
+    const outside = join(tmpdir(), 'fileop-extract-outside');
+    const inly = stub(endEmitter);
+    
+    const {socket, done} = await connect({
+        root,
+        inly,
+    });
+    
+    socket.emit('operation', 'extract', `/../${basename(outside)}/archive.zip`, '/sub');
+    const [id] = await once(socket, 'id');
+    
+    socket.emit(`${id}#start`);
+    
+    await Promise.race([
+        once(socket, `${id}#error`),
+        once(socket, `${id}#end`),
+    ]);
+    
+    done();
+    
+    t.notCalled(inly, 'should not call inly with a path outside root');
+    t.end();
+});

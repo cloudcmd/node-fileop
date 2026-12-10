@@ -203,3 +203,73 @@ test('operate: copy: error: root', async (t) => {
     t.equal(e, error, 'should emit error');
     t.end();
 });
+
+test('operate: copy: from: traversal outside root: should not copy sibling file', async (t) => {
+    const {
+        mkdtempSync,
+        writeFileSync,
+        existsSync,
+        mkdirSync,
+    } = await import('node:fs');
+    const {tmpdir} = await import('node:os');
+    const {join, basename} = await import('node:path');
+    
+    const root = mkdtempSync(join(tmpdir(), 'fileop-root-'));
+    const outside = mkdtempSync(join(tmpdir(), 'fileop-outside-'));
+    
+    mkdirSync(join(root, 'sub'));
+    writeFileSync(join(outside, 'secret.txt'), 'SENTINEL');
+    
+    const {socket, done} = await connect({
+        root,
+    });
+    
+    socket.emit('operation', 'copy', `/../${basename(outside)}`, '/sub', ['secret.txt']);
+    const [id] = await once(socket, 'id');
+    
+    socket.emit(`${id}#start`);
+    
+    await Promise.race([
+        once(socket, `${id}#error`),
+        once(socket, `${id}#end`),
+    ]);
+    
+    done();
+    
+    t.notOk(existsSync(join(root, 'sub', 'secret.txt')), 'should not copy file from outside root');
+    t.end();
+});
+
+test('operate: copy: names: traversal: should not copy file outside root', async (t) => {
+    const {
+        mkdtempSync,
+        writeFileSync,
+        existsSync,
+    } = await import('node:fs');
+    const {tmpdir} = await import('node:os');
+    const {join} = await import('node:path');
+    
+    const root = mkdtempSync(join(tmpdir(), 'fileop-root-'));
+    const outside = join(tmpdir(), `fileop-outside-name-${Math.random()}.txt`);
+    
+    writeFileSync(outside, 'SENTINEL');
+    
+    const {socket, done} = await connect({
+        root,
+    });
+    
+    socket.emit('operation', 'copy', '/', '/', [`../${outside.slice(tmpdir().length + 1)}`]);
+    const [id] = await once(socket, 'id');
+    
+    socket.emit(`${id}#start`);
+    
+    await Promise.race([
+        once(socket, `${id}#error`),
+        once(socket, `${id}#end`),
+    ]);
+    
+    done();
+    
+    t.ok(existsSync(outside), 'should leave outside file untouched');
+    t.end();
+});

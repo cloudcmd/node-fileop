@@ -1,6 +1,7 @@
 import currify from 'currify';
+import {tryCatch} from 'try-catch';
 import {inly as _inly} from 'inly';
-import {webToWin} from 'mellow';
+import resolveRoot from './resolve-root.js';
 import __isRootWin32 from './is-root-win32.js';
 
 const _isRootWin32 = currify(__isRootWin32);
@@ -11,8 +12,12 @@ export default (id, root, socket, from, to, files, overrides = {}) => {
         isRootWin32 = _isRootWin32,
     } = overrides;
     
-    from = webToWin(from, root);
-    to = webToWin(to, root);
+    const [error, resolved] = tryCatch(resolvePaths, from, to, root);
+    
+    if (error)
+        return socket.emit(`${id}#error`, error.message);
+    
+    ({from, to} = resolved);
     
     if (!isRootWin32(root, from))
         return operate(id, socket, from, to, overrides);
@@ -40,3 +45,8 @@ function operate(id, socket, from, to, overrides) {
         socket.emit(`${id}#end`);
     });
 }
+
+const resolvePaths = (from, to, root) => ({
+    from: resolveRoot(from, root),
+    to: resolveRoot(to, root),
+});

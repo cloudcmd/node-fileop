@@ -1,7 +1,9 @@
 import currify from 'currify';
+import {tryCatch} from 'try-catch';
 import {onezip} from 'onezip';
 import jaguar from 'jaguar';
-import {webToWin} from 'mellow';
+import resolveRoot from './resolve-root.js';
+import isSafeNames from './is-safe-names.js';
 import __isRootWin32 from './is-root-win32.js';
 
 const _isRootWin32 = currify(__isRootWin32);
@@ -12,8 +14,15 @@ export default (type, id, root, socket, from, to, files, overrides) => {
         isRootWin32 = _isRootWin32,
     } = overrides;
     
-    from = webToWin(from, root);
-    to = webToWin(to, root);
+    if (!isSafeNames(files))
+        return socket.emit(`${id}#error`, '"names" should contain only file names without path separators');
+    
+    const [error, resolved] = tryCatch(resolvePaths, from, to, root);
+    
+    if (error)
+        return socket.emit(`${id}#error`, error.message);
+    
+    ({from, to} = resolved);
     
     if (![from, to].some(isRootWin32(root)))
         return operate(type, id, socket, from, to, files, overrides);
@@ -57,3 +66,8 @@ function operate(type, id, socket, from, to, files, overrides) {
         socket.emit(`${id}#end`);
     });
 }
+
+const resolvePaths = (from, to, root) => ({
+    from: resolveRoot(from, root),
+    to: resolveRoot(to, root),
+});

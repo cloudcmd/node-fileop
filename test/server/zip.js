@@ -1,5 +1,5 @@
 import {once} from 'node:events';
-import {test} from 'supertape';
+import {test, stub} from 'supertape';
 import wait from '@iocmd/wait';
 import connect from '../lib/connect.js';
 import {
@@ -118,5 +118,51 @@ test('operate: zip: abort', async (t) => {
     done();
     
     t.pass('should emit end');
+    t.end();
+});
+
+test('operate: zip: traversal outside root: should reject before calling pack', async (t) => {
+    const from = '/../outside';
+    const to = '/world';
+    const names = ['abc'];
+    const pack = stub(errorEmitter);
+    
+    const {socket, done} = await connect({
+        root: '/some/root',
+        pack,
+    });
+    
+    socket.emit('operation', 'zip', from, to, names);
+    const [id] = await once(socket, 'id');
+    
+    socket.emit(`${id}#start`);
+    await once(socket, `${id}#error`);
+    
+    done();
+    
+    t.notCalled(pack, 'should not call pack with a path outside root');
+    t.end();
+});
+
+test('operate: zip: names: traversal: should reject before calling pack', async (t) => {
+    const from = '/hello';
+    const to = '/world';
+    const names = ['../outside/secret.txt'];
+    const pack = stub(errorEmitter);
+    
+    const {socket, done} = await connect({
+        root: '/some/root',
+        pack,
+    });
+    
+    socket.emit('operation', 'zip', from, to, names);
+    const [id] = await once(socket, 'id');
+    
+    socket.emit(`${id}#start`);
+    await once(socket, `${id}#error`);
+    
+    done();
+    
+    t.notCalled(pack, 'should not call pack with unsafe names');
     t.end();
 });

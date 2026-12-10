@@ -1,5 +1,5 @@
 import {once} from 'node:events';
-import {test} from 'supertape';
+import {test, stub} from 'supertape';
 import wait from '@iocmd/wait';
 import {errorEmitter, abortEmitter} from '../lib/emitters.js';
 import connect from '../lib/connect.js';
@@ -49,5 +49,49 @@ test('operate: remove: abort', async (t) => {
     done();
     
     t.pass('abort');
+    t.end();
+});
+
+test('operate: remove: from: traversal outside root: should reject before calling remy', async (t) => {
+    const from = '/../outside';
+    const names = ['secret.txt'];
+    const remy = stub(errorEmitter);
+    
+    const {socket, done} = await connect({
+        root: '/some/root',
+        remy,
+    });
+    
+    socket.emit('operation', 'remove', from, names);
+    const [id] = await once(socket, 'id');
+    
+    socket.emit(`${id}#start`);
+    await once(socket, `${id}#error`);
+    
+    done();
+    
+    t.notCalled(remy, 'should not call remy with a path outside root');
+    t.end();
+});
+
+test('operate: remove: names: traversal: should reject before calling remy', async (t) => {
+    const from = '/hello';
+    const names = ['../outside/secret.txt'];
+    const remy = stub(errorEmitter);
+    
+    const {socket, done} = await connect({
+        root: '/some/root',
+        remy,
+    });
+    
+    socket.emit('operation', 'remove', from, names);
+    const [id] = await once(socket, 'id');
+    
+    socket.emit(`${id}#start`);
+    await once(socket, `${id}#error`);
+    
+    done();
+    
+    t.notCalled(remy, 'should not call remy with unsafe names');
     t.end();
 });
