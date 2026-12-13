@@ -1,6 +1,6 @@
 import currify from 'currify';
 import {tryCatch} from 'try-catch';
-import _remy from 'remy';
+import {remy as _remy} from 'remy';
 import {copymitter as _copymitter} from 'copymitter';
 import {moveFiles} from '@cloudcmd/move-files';
 import resolveRoot from './resolve-root.js';
